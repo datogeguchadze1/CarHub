@@ -135,7 +135,7 @@ body.driving .catalog, body.driving .panel, body.driving .controls, body.driving
 body.driving .stage { height: auto; min-height: 0 }
 .drive-hud { position: absolute; inset: 0; pointer-events: none; color: #fff; font-family: Orbitron, 'Noto Sans Georgian', sans-serif; text-shadow: 0 1px 6px #0008 }
 .drive-hud button { pointer-events: auto }
-.dh-top { position: absolute; top: 14px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px }
+.dh-top { position: absolute; z-index: 6; top: 14px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px }
 .dh-lap { background: #0009; border-radius: 12px; padding: 8px 14px; line-height: 1.2 }
 .dh-lap b { display: block; font-size: 1.5rem }
 .dh-lap small { font-family: 'Noto Sans Georgian', sans-serif; font-size: .7rem; color: #cfd6e2 }
@@ -157,10 +157,26 @@ body.driving .stage { height: auto; min-height: 0 }
 .dh-drift b { display: block; font-size: clamp(2rem, 6vw, 3.4rem); font-weight: 900; color: #ffd23f; text-shadow: 0 2px 14px #000a }
 .dh-drift small { font-family: 'Noto Sans Georgian', sans-serif; font-size: .9rem; letter-spacing: .15em; color: #fff }
 .dh-lap small { display: block }
-#dhMode { font-family: Orbitron, sans-serif; font-weight: 900; min-width: 40px }
-.drive-hud.manual #dhMode { background: #ffb03a; color: #111; border-color: #ffb03a }
+
+/* pause menu: named options instead of a row of icons */
+.dh-menu { position: absolute; inset: 0; z-index: 5; padding: 62px 16px 16px; display: flex; justify-content: flex-end; align-items: flex-start; background: #05080d66; pointer-events: auto; font-family: 'Noto Sans Georgian', sans-serif; text-shadow: none }
+.dh-menu[hidden] { display: none }
+.dm-box { width: min(600px, 100%); max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 14px; border-radius: var(--r); background: #0d1017f2; border: 1px solid #ffffff22; box-shadow: 0 16px 50px #000a }
+.dm-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px }
+.dm-head b { font-size: 1.05rem }
+.dm-head button { padding: 8px 16px; border-radius: 10px; background: var(--fg); color: var(--bg); font-size: .85rem; font-weight: 600 }
+.dm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px }
+.dm-sw { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line) }
+.dm-grid button { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 12px; border-radius: 10px; background: #ffffff0d; text-align: left; font-size: .84rem; line-height: 1.25 }
+.dm-grid button:hover { background: #ffffff1f }
+.dm-grid span { flex: 1; min-width: 0 }
+.dm-grid kbd { font: 700 .68rem Orbitron, sans-serif; color: #aab3c2; border: 1px solid #ffffff2e; border-radius: 5px; padding: 2px 6px }
+.dm-grid i { flex: none; position: relative; width: 34px; height: 20px; border-radius: 10px; background: #ffffff2e; transition: background .15s }
+.dm-grid i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s }
+.dm-grid [aria-checked=true] i { background: var(--accent) }
+.dm-grid [aria-checked=true] i::after { transform: translateX(14px) }
+.drive-hud.replaying #dhCam, .drive-hud.replaying #dhReset { display: none }   /* the replay bar has its own camera button */
 .dh-shift { display: none !important }
-#dhGhost.on, #dhNight.on, #dhRain.on, #dhAssist.on { background: #4fb3ff; color: #031320; border-color: #4fb3ff }
 .dh-delta { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: 1.6rem; font-weight: 900; opacity: 0; transition: opacity .25s; padding: 4px 12px; border-radius: 10px; background: #0008 }
 .dh-delta.on { opacity: 1 }
 .dh-delta.fast { color: #5dff8f }
@@ -170,7 +186,6 @@ body.driving .stage { height: auto; min-height: 0 }
 .records b { display: block; color: var(--fg); font-size: .95rem }
 .dh-touch, .touch-only { display: none !important }
 .drive-hud .pedal, .drive-hud .dh-hb { pointer-events: auto }
-#dhTilt.on { background: #4fb3ff; color: #031320; border-color: #4fb3ff }
 
 /* desktop: what the pedals are doing */
 .dh-input { position: absolute; left: 16px; bottom: 34px; display: flex; gap: 10px; align-items: flex-end; font-family: 'Noto Sans Georgian', sans-serif; font-size: .62rem; color: #cfd6e2; text-align: center }
@@ -189,14 +204,20 @@ body.driving .stage { height: auto; min-height: 0 }
 
 @media (pointer: coarse), (max-width: 860px) {
   .dh-help, .dh-input { display: none }
-  .touch-only { display: inline-block !important }
+  .touch-only { display: flex !important }
+  .dm-box { width: min(720px, 100%); padding: 10px }
+  .dm-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 165px), 1fr)); gap: 5px }
+  .dm-grid button { min-height: 38px; padding: 4px 10px; font-size: .8rem }
+  .dm-head { margin-bottom: 8px }
+  .dm-sw { margin-top: 8px; padding-top: 8px }
+  .dm-grid kbd { display: none }
   .dh-speed { right: 50%; transform: translateX(50%); bottom: auto; top: 12px; text-align: center }
   .dh-speed b { font-size: 2.3rem }
   .dh-rpm { margin: 0 auto 6px; width: 130px }
   .dh-gear { font-size: 1.1rem }
   .dh-lap b { font-size: 1.1rem }
   .dh-lap small:last-child { display: none }
-  .dh-btns button { padding: 6px 9px }
+  .dh-btns button { padding: 8px 12px }
   .dh-touch { display: flex !important; justify-content: space-between; align-items: flex-end; position: absolute; left: 12px; right: 12px; bottom: 12px; pointer-events: none; user-select: none; -webkit-user-select: none }
   .dh-steer { display: flex; gap: 12px }
   .dh-steer button { pointer-events: auto; width: 74px; height: 74px; border-radius: 50%; background: #0009; border: 2px solid #ffffff55; color: #fff; font-size: 1.7rem; touch-action: none }
@@ -229,6 +250,16 @@ body.driving .stage { height: auto; min-height: 0 }
   .dh-shift button { width: 58px; height: 46px; border-radius: 12px; background: #ffb03acc; color: #111; font-weight: 900; font-size: 1.3rem; border: 0; touch-action: none }
   body.driving .stage { position: fixed; inset: 0; height: auto; z-index: 50 }
   body.driving { overflow: hidden }
+}
+/* a narrow upright window (the stage is not turned): speed below the top row, smaller controls so all pedals fit */
+@media (max-width: 560px) {
+  body:not(.forced-landscape) .dh-speed { top: 88px }
+  body:not(.forced-landscape) .dh-steer, body:not(.forced-landscape) .dh-feet { gap: 8px }
+  body:not(.forced-landscape) .dh-steer button { width: 56px; height: 56px; font-size: 1.3rem }
+  body:not(.forced-landscape) .dh-hb { width: 56px }
+  body:not(.forced-landscape) .dh-hb-lever { width: 48px }
+  body:not(.forced-landscape) .pedal.brake .pad { width: 62px }
+  body:not(.forced-landscape) .pedal.gas .pad { width: 44px }
 }
 /* phone held upright but the browser cannot rotate: turn the stage instead */
 body.driving.forced-landscape .stage { inset: auto; top: 0; left: 0; width: 100dvh; height: 100dvw; transform-origin: 0 0; transform: translateX(100dvw) rotate(90deg) }
@@ -264,7 +295,6 @@ body.driving.forced-landscape .stage { inset: auto; top: 0; left: 0; width: 100d
   background: linear-gradient(180deg, rgba(5,7,10,.88) 0%, rgba(5,7,10,.55) 7%, rgba(5,7,10,0) 16%, rgba(5,7,10,0) 82%, rgba(5,7,10,.5) 92%, rgba(5,7,10,.85) 100%),
               radial-gradient(ellipse 75% 95% at 50% 50%, rgba(0,0,0,0) 70%, rgba(5,7,10,.55) 100%) }
 .dh-visor.on { opacity: 1 }
-#dhHelmet.on { background: #4fb3ff; color: #031320; border-color: #4fb3ff }
 
 /* replay */
 .dh-replay { display: none; position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(760px, 92%); align-items: center; gap: 8px;
@@ -277,7 +307,6 @@ body.driving.forced-landscape .stage { inset: auto; top: 0; left: 0; width: 100d
 .dh-rbar { flex: 1; height: 8px; border-radius: 4px; background: #ffffff25; cursor: pointer; overflow: hidden; min-width: 60px }
 .dh-rbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff3b3b, #ffb03a) }
 .dh-rtime { font-family: Orbitron, sans-serif; font-size: .72rem; color: #cfd6e2; white-space: nowrap }
-#dhMirrors.on { background: #4fb3ff; color: #031320; border-color: #4fb3ff }
 @media (max-width: 760px), (max-height: 520px) { .dh-replay { bottom: 8px; padding: 6px 8px; gap: 5px; font-size: .72rem } .dh-replay button { padding: 5px 7px } }
 
 /* ---------- accounts (js/account.js) ---------- */

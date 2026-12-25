@@ -593,20 +593,8 @@ function buildHud(stage) {
     <div class="dh-top">
       <div class="dh-lap"><small>წრე</small><b id="dhLap">0:00.00</b><small>საუკეთესო <span id="dhBest">—</span></small><small>დრიფტის ქულა <span id="dhScore">0</span> · რეკორდი <span id="dhDriftBest">0</span></small></div>
       <div class="dh-btns">
-        <button id="dhTrack" title="ტრასის შეცვლა (T)">🗺</button>
-        <button id="dhTilt" class="touch-only" title="დახრით მართვა">📱</button>
-        <button id="dhMode" title="გადაცემათა კოლოფი: ავტომატი / მექანიკა (M)">A</button>
-        <button id="dhReplayBtn" title="განმეორება: ბოლო წრე ტელეკამერებიდან (P)">⏪</button>
-        <button id="dhMirrors" title="სარკეები სალონის ხედში (V)">🪞</button>
-        <button id="dhHelmet" title="მძღოლის ჩაფხუტი (Y)">🪖</button>
-        <button id="dhAssist" title="დრიფტის დამხმარე: კონტრ-საჭე თავისით (H)">🅳</button>
-        <button id="dhGhost" title="მოჩვენება: საუკეთესო წრე (G)">👻</button>
-        <button id="dhNight" title="დღე / ღამე (N)">🌙</button>
-        <button id="dhRain" title="მშრალი / წვიმა (B)">🌧</button>
-        <button id="dhCam" title="კამერა (C)">🎥</button>
-        <button id="dhSound" title="ხმა">🔊</button>
-        <button id="dhReset" title="ტრასაზე დაბრუნება (R)">↺</button>
-        <button id="dhExit" title="გასვლა (Esc)">✕ გასვლა</button>
+        <button id="dhMenuBtn" aria-expanded="false" aria-controls="dhMenu">მენიუ</button>
+        <button id="dhExit" title="გასვლა (Esc)">გასვლა</button>
       </div>
     </div>
     <div class="dh-speedfx" id="dhFx"></div>
@@ -637,7 +625,40 @@ function buildHud(stage) {
         <div class="pedal gas" data-pedal="gas" role="button" aria-label="გაზი"><span class="pad"></span><small>გაზი</small></div>
       </div>
     </div>`;
+  el.appendChild(buildMenu());
   stage.appendChild(el);
+  return el;
+}
+
+// The pause menu: every option by name, with its state and its key.
+const MENU_ACTIONS = [
+  ['dhTrack', 'ტრასის შეცვლა', 'T'],
+  ['dhCam', 'კამერის შეცვლა', 'C'],
+  ['dhReplayBtn', 'ბოლო წრის განმეორება', 'P'],
+  ['dhReset', 'ტრასაზე დაბრუნება', 'R'],
+];
+const MENU_SWITCHES = [
+  ['dhMode', 'მექანიკური კოლოფი', 'M'],
+  ['dhAssist', 'დრიფტის დამხმარე', 'H'],
+  ['dhTilt', 'დახრით მართვა', '', 'touch-only'],
+  ['dhNight', 'ღამე', 'N'],
+  ['dhRain', 'წვიმა', 'B'],
+  ['dhGhost', 'საუკეთესო წრის მოჩვენება', 'G'],
+  ['dhMirrors', 'სარკეები სალონში', 'V'],
+  ['dhHelmet', 'მძღოლის ჩაფხუტი', 'Y'],
+  ['dhSound', 'ხმა', ''],
+];
+function buildMenu() {
+  const el = document.createElement('div');
+  el.className = 'dh-menu';
+  el.id = 'dhMenu';
+  el.hidden = true;
+  const kbd = k => (k ? `<kbd>${k}</kbd>` : '');
+  el.innerHTML = `<div class="dm-box" role="dialog" aria-label="მენიუ">
+      <div class="dm-head"><b>პაუზა</b><button id="dhResume">გაგრძელება</button></div>
+      <div class="dm-grid">${MENU_ACTIONS.map(([id, name, key]) => `<button id="${id}"><span>${name}</span>${kbd(key)}</button>`).join('')}</div>
+      <div class="dm-grid dm-sw">${MENU_SWITCHES.map(([id, name, key, cls = '']) => `<button id="${id}" class="${cls}" role="switch" aria-checked="false"><span>${name}</span>${kbd(key)}<i></i></button>`).join('')}</div>
+    </div>`;
   return el;
 }
 
@@ -704,7 +725,7 @@ export function createDrive({ scene, camera, controls, keyLight, hide, stage, on
     tilt.on = on; tilt.base = null; tilt.raw = 0;
     if (on) addEventListener('devicemotion', onMotion); else removeEventListener('devicemotion', onMotion);
     try { localStorage.setItem('veloce-tilt', on ? '1' : '0'); } catch { /* private mode */ }
-    if (hud) { hud.classList.toggle('tilt', on); hud.querySelector('#dhTilt').classList.toggle('on', on); }
+    if (hud) { hud.classList.toggle('tilt', on); setSwitch('dhTilt', on); }
   }
 
   // phones: full screen + landscape; where the browser cannot rotate, the stage is turned with CSS
@@ -756,6 +777,12 @@ export function createDrive({ scene, camera, controls, keyLight, hide, stage, on
   const onKey = down => e => {
     if (!st.active) return;
     if (picker) { if (down && e.code === 'Escape') { picker.close(); picker = null; st.paused = false; } return; }
+    if (menuOpen()) {
+      if (!down) return;
+      if (e.code === 'Escape') { toggleMenu(false); return; }
+      if (keyMap[e.code] || e.code === 'KeyE' || e.code === 'KeyQ') return;   // no driving while paused
+      if (MENU_ACTIONS.some(([, , key]) => e.code === 'Key' + key)) toggleMenu(false);
+    }
     if (rp.on) {
       if (!down) return;
       e.preventDefault();
@@ -785,6 +812,20 @@ export function createDrive({ scene, camera, controls, keyLight, hide, stage, on
   addEventListener('keyup', onKey(false));
   addEventListener('blur', () => Object.keys(keys).forEach(k => (keys[k] = 0)));
 
+  // ---- pause menu ----
+  const setSwitch = (id, on) => { if (hud) hud.querySelector('#' + id).setAttribute('aria-checked', String(on)); };
+  const menuOpen = () => !!hud && !hud.querySelector('#dhMenu').hidden;
+  function toggleMenu(open) {
+    if (!hud || open === menuOpen()) return;
+    hud.querySelector('#dhMenu').hidden = !open;
+    hud.querySelector('#dhMenuBtn').setAttribute('aria-expanded', String(open));
+    st.paused = open;
+    Object.keys(keys).forEach(k => (keys[k] = 0));
+    if (engine) { if (open) engine.ctx.suspend(); else engine.ctx.resume(); }
+    // on close nothing keeps the focus, so Space is the handbrake again and not a button press
+    if (open) hud.querySelector('#dhResume').focus(); else if (document.activeElement) document.activeElement.blur();
+  }
+
   let flashT = null;
   function flash(text, label) {
     if (!hud) return;
@@ -800,7 +841,7 @@ export function createDrive({ scene, camera, controls, keyLight, hide, stage, on
     st.manual = on;
     try { localStorage.setItem('veloce-manual', on ? '1' : '0'); } catch { /* private mode */ }
     if (!on && st.gear < 1) st.gear = 1;
-    if (hud) { hud.querySelector('#dhMode').textContent = on ? 'M' : 'A'; hud.classList.toggle('manual', on); }
+    if (hud) { setSwitch('dhMode', on); hud.classList.toggle('manual', on); }
   }
   // manual shifts: R ← 1 … 6. Down-shifts that would over-rev the engine are refused.
   function shift(dir) {
@@ -859,11 +900,11 @@ export function createDrive({ scene, camera, controls, keyLight, hide, stage, on
     if (headLights) headLights.visible = n || r;
     track.poles.visible = n || track.id === 'city';
     for (const m of track.windows) m.emissiveIntensity = n ? 1.1 : r ? 0.15 : 0;
-    if (hud) { hud.querySelector('#dhNight').classList.toggle('on', n); hud.querySelector('#dhRain').classList.toggle('on', r); }
+    setSwitch('dhNight', n); setSwitch('dhRain', r);
   }
   function setMirrors(on) {
     env.mirrors = on; savePref('veloce-mirrors', on);
-    if (hud) hud.querySelector('#dhMirrors').classList.toggle('on', on);
+    setSwitch('dhMirrors', on);
   }
   function recordFrame(dt, load, slip) {
     rec.acc += dt;
@@ -911,16 +952,16 @@ export function createDrive({ scene, camera, controls, keyLight, hide, stage, on
   function setHelmet(on) {
     env.helmet = on; savePref('veloce-helmet', on);
     if (driver) driver.setHelmet(on);
-    if (hud) hud.querySelector('#dhHelmet').classList.toggle('on', on);
+    setSwitch('dhHelmet', on);
   }
   function setAssist(on) {
     env.assist = on; savePref('veloce-assist', on);
-    if (hud) hud.querySelector('#dhAssist').classList.toggle('on', on);
+    setSwitch('dhAssist', on);
   }
   function setGhost(on) {
     env.ghost = on; savePref('veloce-ghost', on);
     if (ghost) ghost.visible = on && !!(record && record.trace);
-    if (hud) hud.querySelector('#dhGhost').classList.toggle('on', on);
+    setSwitch('dhGhost', on);
   }
   // two spotlights in front of the car, used at night and in the rain
   function makeHeadLights() {
@@ -1036,22 +1077,25 @@ export function createDrive({ scene, camera, controls, keyLight, hide, stage, on
 
     hud = buildHud(stage);
     hud.querySelector('#dhExit').onclick = () => stop();
-    hud.querySelector('#dhTrack').onclick = () => choose(car, curModel);
-    hud.querySelector('#dhCam').onclick = toggleCam;
+    hud.querySelector('#dhMenuBtn').onclick = () => toggleMenu(!menuOpen());
+    hud.querySelector('#dhResume').onclick = () => toggleMenu(false);
+    hud.querySelector('#dhMenu').onclick = e => { if (e.target.id === 'dhMenu') toggleMenu(false); };   // a click beside the panel
+    hud.querySelector('#dhTrack').onclick = () => { toggleMenu(false); choose(car, curModel); };
+    hud.querySelector('#dhCam').onclick = () => { toggleMenu(false); toggleCam(); };
     hud.querySelector('#dhMode').onclick = () => setManual(!st.manual);
     hud.querySelectorAll('[data-shift]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); shift(+b.dataset.shift); }));
     let saved = '0';
     try { saved = localStorage.getItem('veloce-manual') || '0'; } catch { /* private mode */ }
     setManual(saved === '1');
-    hud.querySelector('#dhReset').onclick = () => placeAtStart(nearestIdx());
+    hud.querySelector('#dhReset').onclick = () => { toggleMenu(false); placeAtStart(nearestIdx()); };
     // sound starts on: we are inside the click that opened drive mode, so audio may play
     st.sound = true;
     engine = createEngineSound(spec);
-    hud.querySelector('#dhSound').onclick = e => {
+    setSwitch('dhSound', true);
+    hud.querySelector('#dhSound').onclick = () => {          // heard once the menu closes and the audio resumes
       st.sound = !st.sound;
-      if (st.sound && !engine) engine = createEngineSound(spec);
-      if (engine && engine.ctx.state === 'suspended') engine.ctx.resume();
-      e.currentTarget.textContent = st.sound ? '🔊' : '🔇';
+      if (engine) engine.rain(env.rain && st.sound);
+      setSwitch('dhSound', st.sound);
     };
     hud.querySelector('#dhTilt').onclick = () => setTilt(!tilt.on);
     let tiltSaved = '0';
@@ -1091,7 +1135,7 @@ export function createDrive({ scene, camera, controls, keyLight, hide, stage, on
     hud.querySelector('#dhHelmet').onclick = () => setHelmet(!env.helmet);
     hud.querySelector('#dhMirrors').onclick = () => setMirrors(!env.mirrors);
     setMirrors(env.mirrors);
-    hud.querySelector('#dhReplayBtn').onclick = () => (rp.on ? stopReplay() : startReplay());
+    hud.querySelector('#dhReplayBtn').onclick = () => { toggleMenu(false); if (rp.on) stopReplay(); else startReplay(); };
     hud.querySelectorAll('[data-r]').forEach(el => el.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       const r = el.dataset.r;
